@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>thought-web</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <!-- Inline title editor positioned over newly created / edited nodes -->
+  <input
+    id="inline-editor"
+    class="inline-editor hidden"
+    type="text"
+    maxlength="200"
+    autocomplete="off"
+    spellcheck="false"
+    placeholder="Name this thought..."
+  />
+
+  <!-- Seamless in-place editor synced onto the flipped card's back face -->
+  <div id="card-editor" class="card-editor hidden">
+    <div class="card-editor-header">
+      <input
+        id="card-title"
+        class="card-title-input"
+        type="text"
+        maxlength="200"
+        placeholder="Thought title"
+      />
+      <button id="btn-flip-back" class="card-close-btn" type="button" title="Flip back (Esc)">✕</button>
+    </div>
+    <div class="card-controls-row">
+      <div class="status-toggle" role="group" aria-label="Status">
+        <button id="btn-status-ongoing" class="status-btn active" type="button">
+          <span class="led led-amber"></span>Ongoing
+        </button>
+        <button id="btn-status-finished" class="status-btn" type="button">
+          <span class="led led-green"></span>Finished
+        </button>
+      </div>
+      <div class="deadline-control">
+        <input id="card-deadline" class="deadline-input" type="datetime-local" title="Deadline (alerts at 1w, 24h, 12h, 6h)" />
+        <button id="btn-clear-deadline" class="deadline-clear hidden" type="button" title="Clear deadline">×</button>
+      </div>
+    </div>
+    <textarea
+      id="card-note"
+      class="card-note-input"
+      placeholder="Write a description directly on this card..."
+    ></textarea>
+    <div class="card-editor-footer">
+      <span id="card-meta" class="card-meta"></span>
+      <button id="btn-open-studio" class="card-studio-btn" type="button" title="Open AI & Tools sidebar (I)">
+        ✦ AI &amp; Tools
+      </button>
+    </div>
+    <div id="card-resize-handle" class="card-resize-handle" title="Drag to resize card"></div>
+  </div>
+
+  <!-- Top-left minimal floating HUD -->
+  <header id="hud-bar" class="hud-bar">
+    <button id="btn-brand-toggle" class="brand" type="button" title="Collapse / expand toolbar">
+      <span class="brand-dot"></span>
+      <span class="brand-name">thought-web</span>
+      <span id="brand-chevron" class="brand-chevron">◂</span>
+    </button>
+    <div class="hud-controls">
+      <div class="hud-divider"></div>
+      <button id="btn-undo" class="hud-btn" title="Undo last change (⌘Z)" disabled>
+        Undo <kbd>⌘Z</kbd>
+      </button>
+      <button id="btn-redo" class="hud-btn" title="Redo change (⇧⌘Z)" disabled>
+        Redo <kbd>⇧⌘Z</kbd>
+      </button>
+      <button id="btn-fit" class="hud-btn" title="Fit entire web (F)">Fit All</button>
+      <button id="btn-search" class="hud-btn" title="Jump to any thought (⌘K)">
+        Search <kbd>⌘K</kbd>
+      </button>
+      <span id="zoom-readout" class="zoom-readout">100%</span>
+      <span id="save-status" class="save-status">Saved</span>
+      <div class="hud-divider"></div>
+      <button id="btn-menu" class="hud-btn icon-only" title="Shortcuts & Web Options">⋯</button>
+    </div>
+  </header>
+
+  <!-- Floating Menu Panel (Shortcuts + Reset Web) -->
+  <div id="menu-panel" class="menu-panel hidden" role="dialog" aria-label="Menu">
+    <div class="menu-section">
+      <div class="menu-title">Controls & Shortcuts</div>
+      <div class="shortcut-list">
+        <div class="shortcut-row"><span>New root thought</span><span class="shortcut-key">⌘ + Right-click</span></div>
+        <div class="shortcut-row"><span>Quick zoom in</span><span class="shortcut-key">Double-click space</span></div>
+        <div class="shortcut-row"><span>Flip card &amp; edit</span><span class="shortcut-key">Double-click card</span></div>
+        <div class="shortcut-row"><span>Open AI &amp; Tools</span><kbd>I</kbd></div>
+        <div class="shortcut-row"><span>Flip back / close</span><span class="shortcut-key">Click space / Esc</span></div>
+        <div class="shortcut-row"><span>Move branch (single)</span><span class="shortcut-key">Drag (⌥ Drag)</span></div>
+        <div class="shortcut-row"><span>Sprout child</span><kbd>Tab</kbd></div>
+        <div class="shortcut-row"><span>Reparent thought</span><kbd>R</kbd></div>
+        <div class="shortcut-row"><span>Cross-link thoughts</span><kbd>L</kbd></div>
+        <div class="shortcut-row"><span>Untie connection</span><span class="shortcut-key">Right-click line</span></div>
+        <div class="shortcut-row"><span>Resize selected</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
+        <div class="shortcut-row"><span>Rename selected</span><kbd>Enter</kbd></div>
+        <div class="shortcut-row"><span>Undo / Redo</span><span><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></span></div>
+        <div class="shortcut-row"><span>Search & jump</span><kbd>⌘K</kbd></div>
+        <div class="shortcut-row"><span>Fit entire web</span><kbd>F</kbd></div>
+      </div>
+    </div>
+
+    <div class="menu-divider"></div>
+
+    <div class="menu-section">
+      <div class="menu-title">Local AI (Ollama / Qwen)</div>
+      <div class="ai-field">
+        <label for="ai-ollama-model">Model</label>
+        <input id="ai-ollama-model" class="menu-input" type="text" list="ollama-model-list" placeholder="qwen3.5:9b" />
+        <datalist id="ollama-model-list"></datalist>
+      </div>
+      <div class="ai-field">
+        <label for="ai-ollama-url">Ollama URL</label>
+        <input id="ai-ollama-url" class="menu-input" type="text" placeholder="http://127.0.0.1:11434" />
+      </div>
+      <button id="btn-save-ai" class="action-btn primary">Save AI Settings</button>
+    </div>
+
+    <div class="menu-divider"></div>
+
+    <div class="menu-section">
+      <div class="menu-title danger-title">Reset Web</div>
+      <p class="menu-desc">No shortcut by design. You can still Undo right after resetting.</p>
+      <div class="menu-reset-actions">
+        <button id="btn-reset-empty" class="action-btn danger">Clear Whole Web</button>
+        <button id="btn-reset-seed" class="action-btn">Restore Starter Web</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode banner (Cross-link or Reparent) -->
+  <div id="mode-banner" class="mode-banner hidden">
+    <span id="mode-banner-text"></span>
+    <button id="btn-mode-root" class="banner-action hidden">Make Root</button>
+    <button id="btn-cancel-mode" class="banner-cancel">Esc</button>
+  </div>
+
+  <!-- Subtle toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Right slide-out On-Demand AI & Tools Studio -->
+  <aside id="inspector" class="inspector hidden" aria-label="AI and Tools Studio">
+    <div class="inspector-header">
+      <nav id="breadcrumbs" class="breadcrumbs"></nav>
+      <button id="btn-close-inspector" class="icon-btn" title="Close Studio (Esc)">✕</button>
+    </div>
+
+    <div class="inspector-body">
+      <div class="insp-section">
+        <div class="insp-label">✦ Refine Description with Qwen</div>
+        <div class="ai-input-row">
+          <input
+            id="draft-note-prompt"
+            class="ai-hint-input"
+            type="text"
+            placeholder="Extra context or direction..."
+          />
+          <button id="btn-draft-note" class="action-btn ai-run-btn" type="button" title="Weave your prompt + parent/sibling context into the card's description">
+            ✦ Draft
+          </button>
+        </div>
+      </div>
+
+      <div class="insp-section ai-section">
+        <div class="ai-header-row">
+          <div class="insp-label">✦ Expand with Qwen</div>
+        </div>
+        <div class="ai-input-row">
+          <input
+            id="ai-hint"
+            class="ai-hint-input"
+            type="text"
+            placeholder="Optional focus (e.g. next steps, risks)..."
+          />
+          <button id="btn-ai-expand" class="action-btn ai-run-btn" type="button">✦ Expand</button>
+        </div>
+        <div id="ai-results" class="ai-results hidden">
+          <div id="ai-meta" class="ai-meta"></div>
+          <div id="ai-advice" class="ai-advice"></div>
+          <div id="ai-suggestions" class="ai-suggestions"></div>
+          <button id="btn-ai-add-all" class="action-btn ai-add-all hidden" type="button">+ Add All Suggestions</button>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="size-header">
+          <span class="insp-label">// NODE WEIGHT (SCALE)</span>
+          <span id="size-readout" class="size-readout">1.0×</span>
+        </div>
+        <input id="insp-size" class="size-slider" type="range" min="0.5" max="2.5" step="0.05" value="1" />
+        <div id="size-presets" class="size-presets">
+          <button class="size-preset" data-size="0.7" type="button">S</button>
+          <button class="size-preset" data-size="1" type="button">M</button>
+          <button class="size-preset" data-size="1.45" type="button">L</button>
+          <button class="size-preset" data-size="2" type="button">XL</button>
+        </div>
+      </div>
+
+      <div class="insp-actions">
+        <button id="btn-sprout" class="action-btn primary">
+          + Sprout Child <kbd>Tab</kbd>
+        </button>
+        <button id="btn-reparent" class="action-btn">
+          Move Under… <kbd>R</kbd>
+        </button>
+        <button id="btn-link" class="action-btn">
+          Cross-Link <kbd>L</kbd>
+        </button>
+        <button id="btn-make-root" class="action-btn hidden">
+          Untie Parent
+        </button>
+        <button id="btn-focus" class="action-btn">
+          Zoom In
+        </button>
+        <button id="btn-delete" class="action-btn danger">
+          Delete
+        </button>
+      </div>
+
+      <div id="insp-children-section" class="insp-section hidden">
+        <div class="insp-label">Nested Inside</div>
+        <div id="insp-children" class="chip-list"></div>
+      </div>
+
+      <div id="insp-links-section" class="insp-section hidden">
+        <div class="insp-label">Cross-Linked</div>
+        <div id="insp-links" class="chip-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Cmd+K Search Overlay -->
+  <div id="search-modal" class="modal-backdrop hidden">
+    <div class="search-dialog">
+      <input
+        id="search-input"
+        class="search-input"
+        type="text"
+        placeholder="Jump to any thought..."
+        autocomplete="off"
+      />
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
