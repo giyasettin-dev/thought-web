@@ -6,7 +6,12 @@ final class ThoughtWebAppDelegate: NSObject, NSApplicationDelegate, WKNavigation
     private var webView: WKWebView!
     private var serverProcess: Process?
 
-    private let projectDir = "/Users/memisoglu/.gemini/antigravity/scratch/thought-web"
+    private var projectDir: String {
+        if let envDir = ProcessInfo.processInfo.environment["THOUGHT_WEB_DIR"], !envDir.isEmpty {
+            return envDir
+        }
+        return Bundle.main.bundleURL.deletingLastPathComponent().path
+    }
     private let port = 8765
     private var baseURL: URL { URL(string: "http://127.0.0.1:\(port)")! }
 
